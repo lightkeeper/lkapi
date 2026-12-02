@@ -368,6 +368,13 @@ def extract_group_data(data, group_headers=None, group_path=None):
 #---------------
 # Frame Tools
 #---------------
+def _is_text_dtype(dtype) -> bool:
+    """
+    True for the dtypes pandas uses for text columns: object (pandas 2 default) and the dedicated
+    string dtype (pandas 3 default).
+    """
+    return pd.api.types.is_object_dtype(dtype) or isinstance(dtype, pd.StringDtype)
+
 def clean_frame(df:pd.DataFrame) -> pd.DataFrame:
     """
     Cleans a data frame by dropping duplicate columns and transforming percentage numeric returns from integer
@@ -387,7 +394,7 @@ def clean_frame(df:pd.DataFrame) -> pd.DataFrame:
     if pct_columns:
         df = df.assign(**{col: df[col] / 100.0 for col in pct_columns})
 
-    if 'Date' in df.columns and df['Date'].dtype == 'O':
+    if 'Date' in df.columns and _is_text_dtype(df['Date'].dtype):
         df['Date'] = pd.to_datetime(df['Date'])
 
     return df
@@ -409,7 +416,7 @@ def extract_temporal_field(df:pd.DataFrame, field:str, rollup:str=None) -> pd.Da
     if 'Date' not in df.columns:
         raise RuntimeError(f'Date column not found in data frame columns.')
     if rollup is None:
-        rollup = [col for col, kind in df.dtypes.to_dict().items() if kind == 'O']
+        rollup = [col for col, kind in df.dtypes.to_dict().items() if _is_text_dtype(kind)]
         if not rollup:
             raise RuntimeError(f'No rollup column found in data frame for temporal extraction.')
         rollup = rollup[0]
@@ -433,7 +440,7 @@ def extract_temporal_holdings(df:pd.DataFrame, rollup:str=None) -> pd.DataFrame:
     Returns: A data frame filtered to holdings rather than complete rows for the time range.
 
     """
-    tag_cols = [col for col, kind in df.dtypes.to_dict().items() if kind == 'O']
+    tag_cols = [col for col, kind in df.dtypes.to_dict().items() if _is_text_dtype(kind)]
     if not tag_cols:
         raise RuntimeError(f'No tag column found in data frame for temporal holdings extraction.')
     if rollup is None:
