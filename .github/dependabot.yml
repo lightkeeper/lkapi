@@ -1,16 +1,19 @@
+# Dependabot version updates.
+#
+# Keeps the SHA-pinned actions in .github/workflows current: each update PR
+# bumps the commit SHA and the version comment beside it. Matches the
+# github-actions entry in lightkeeper/gha-runner-tools. Action updates use the
+# "chore" prefix because they do not change anything this repository releases.
 version: 2
 updates:
-  # Keeps the SHA-pinned actions in .github/workflows current: each update PR
-  # bumps the commit SHA and the version comment beside it.
-  - package-ecosystem: 'github-actions'
-    directory: '/'
+  - package-ecosystem: github-actions
+    directory: /
     schedule:
-      interval: 'monthly'
-    # Do not propose a release until it is a week old, so a compromised release
-    # has time to be noticed and pulled before we adopt it.
-    cooldown:
-      default-days: 7
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
     groups:
       github-actions:
         patterns:
-          - '*'
+          - "*"
