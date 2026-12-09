@@ -9,6 +9,7 @@ REST API is designed to be "complete" for the date range requested returning "ro
 information.
 """
 import json
+import numbers
 import typing
 import collections
 
@@ -375,6 +376,14 @@ def _is_text_dtype(dtype) -> bool:
     """
     return pd.api.types.is_object_dtype(dtype) or isinstance(dtype, pd.StringDtype)
 
+def _is_object_column_of_numbers(series:pd.Series) -> bool:
+    """
+    True for an object column whose non-null values are all numbers (bools do not count).
+    """
+    if not pd.api.types.is_object_dtype(series.dtype):
+        return False
+    return all(isinstance(value, numbers.Number) and not isinstance(value, bool) for value in series.dropna())
+
 def clean_frame(df:pd.DataFrame) -> pd.DataFrame:
     """
     Cleans a data frame by dropping duplicate columns and transforming percentage numeric returns from integer
@@ -388,8 +397,15 @@ def clean_frame(df:pd.DataFrame) -> pd.DataFrame:
     # drop duplicate columns
     df = df.loc[:, ~df.columns.duplicated(keep='last')]
 
+    # A percentage column of numbers can arrive as object: joining per-group frames gives object when one group
+    # holds only nulls in it. Make those numeric so they are scaled below. Columns holding text are left alone.
+    numeric_pct = {column: pd.to_numeric(df[column]) for column in df.columns
+                   if column.endswith(' %') and _is_object_column_of_numbers(df[column])}
+    if numeric_pct:
+        df = df.assign(**numeric_pct)
+
     # clean up percentage columns
-    pct_columns = [column for column, dtype in list(df.dtypes.to_dict().items())
+    pct_columns =[column for column, dtype in list(df.dtypes.to_dict().items())
                    if dtype.kind in {'i', 'f'} and column.endswith(' %')]
     if pct_columns:
         df = df.assign(**{col: df[col] / 100.0 for col in pct_columns})
