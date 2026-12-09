@@ -411,7 +411,9 @@ def clean_frame(df:pd.DataFrame) -> pd.DataFrame:
         df = df.assign(**{col: df[col] / 100.0 for col in pct_columns})
 
     if 'Date' in df.columns and _is_text_dtype(df['Date'].dtype):
-        df['Date'] = pd.to_datetime(df['Date'])
+        # pandas 3 infers the resolution (microseconds for plain dates) where pandas 2 always gave nanoseconds.
+        # Pin it so callers get the same dtype on every pandas version.
+        df['Date'] = pd.to_datetime(df['Date']).dt.as_unit('ns')
 
     return df
 

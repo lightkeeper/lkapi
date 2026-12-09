@@ -327,7 +327,7 @@ def test_clean_frame():
     cleaned_df = clean_frame(df)
     assert list(cleaned_df.columns) == ['A', 'B', 'C %', 'Date']
     assert cleaned_df['C %'].iloc[0] == 5.0
-    assert pd.api.types.is_datetime64_any_dtype(cleaned_df['Date'])
+    assert cleaned_df['Date'].dtype == 'datetime64[ns]'
 
 
 def test_clean_frame_leaves_text_pct_column():
