@@ -344,6 +344,13 @@ def test_extract_temporal_field(sample_dataframe):
     assert temporal_df.loc[pd.Timestamp('2023-01-01'), 'AAPL'] == 100
 
 
+def test_extract_temporal_field_auto_rollup(sample_dataframe):
+    """Test the first text column is used as the rollup when none is given."""
+    temporal_df = extract_temporal_field(sample_dataframe, 'Value')
+    assert list(temporal_df.columns) == ['AAPL', 'MSFT']
+    assert temporal_df.loc[pd.Timestamp('2023-01-01'), 'AAPL'] == 100
+
+
 def test_extract_temporal_field_no_field(sample_dataframe):
     """Test error when extraction field is missing."""
     with pytest.raises(RuntimeError, match='Field BadField not found'):
