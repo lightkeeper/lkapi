@@ -11,6 +11,11 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # the lock resolves pandas and numpy differently on each of these
+        python-version: ["3.10", "3.11", "3.12"]
     defaults:
       run:
         working-directory: python
@@ -25,4 +30,4 @@ jobs:
           version: "0.9.15"
 
       - name: Run tests
-        run: uv run --group dev pytest
+        run: uv run --python ${{ matrix.python-version }} --group dev pytest

@@ -9,6 +9,7 @@ REST API is designed to be "complete" for the date range requested returning "ro
 information.
 """
 import json
+import numbers
 import typing
 import collections
 
@@ -368,6 +369,21 @@ def extract_group_data(data, group_headers=None, group_path=None):
 #---------------
 # Frame Tools
 #---------------
+def _is_text_dtype(dtype) -> bool:
+    """
+    True for the dtypes pandas uses for text columns: object (pandas 2 default) and the dedicated
+    string dtype (pandas 3 default).
+    """
+    return pd.api.types.is_object_dtype(dtype) or isinstance(dtype, pd.StringDtype)
+
+def _is_object_column_of_numbers(series:pd.Series) -> bool:
+    """
+    True for an object column whose non-null values are all numbers (bools do not count).
+    """
+    if not pd.api.types.is_object_dtype(series.dtype):
+        return False
+    return all(isinstance(value, numbers.Number) and not isinstance(value, bool) for value in series.dropna())
+
 def clean_frame(df:pd.DataFrame) -> pd.DataFrame:
     """
     Cleans a data frame by dropping duplicate columns and transforming percentage numeric returns from integer
@@ -381,14 +397,23 @@ def clean_frame(df:pd.DataFrame) -> pd.DataFrame:
     # drop duplicate columns
     df = df.loc[:, ~df.columns.duplicated(keep='last')]
 
+    # A percentage column of numbers can arrive as object: joining per-group frames gives object when one group
+    # holds only nulls in it. Make those numeric so they are scaled below. Columns holding text are left alone.
+    numeric_pct = {column: pd.to_numeric(df[column]) for column in df.columns
+                   if column.endswith(' %') and _is_object_column_of_numbers(df[column])}
+    if numeric_pct:
+        df = df.assign(**numeric_pct)
+
     # clean up percentage columns
-    pct_columns = [column for column, dtype in list(df.dtypes.to_dict().items())
+    pct_columns =[column for column, dtype in list(df.dtypes.to_dict().items())
                    if dtype.kind in {'i', 'f'} and column.endswith(' %')]
     if pct_columns:
         df = df.assign(**{col: df[col] / 100.0 for col in pct_columns})
 
-    if 'Date' in df.columns and df['Date'].dtype == 'O':
-        df['Date'] = pd.to_datetime(df['Date'])
+    if 'Date' in df.columns and _is_text_dtype(df['Date'].dtype):
+        # pandas 3 infers the resolution (microseconds for plain dates) where pandas 2 always gave nanoseconds.
+        # Pin it so callers get the same dtype on every pandas version.
+        df['Date'] = pd.to_datetime(df['Date']).dt.as_unit('ns')
 
     return df
 
@@ -409,7 +434,7 @@ def extract_temporal_field(df:pd.DataFrame, field:str, rollup:str=None) -> pd.Da
     if 'Date' not in df.columns:
         raise RuntimeError(f'Date column not found in data frame columns.')
     if rollup is None:
-        rollup = [col for col, kind in df.dtypes.to_dict().items() if kind == 'O']
+        rollup = [col for col, kind in df.dtypes.to_dict().items() if _is_text_dtype(kind)]
         if not rollup:
             raise RuntimeError(f'No rollup column found in data frame for temporal extraction.')
         rollup = rollup[0]
@@ -433,7 +458,7 @@ def extract_temporal_holdings(df:pd.DataFrame, rollup:str=None) -> pd.DataFrame:
     Returns: A data frame filtered to holdings rather than complete rows for the time range.
 
     """
-    tag_cols = [col for col, kind in df.dtypes.to_dict().items() if kind == 'O']
+    tag_cols = [col for col, kind in df.dtypes.to_dict().items() if _is_text_dtype(kind)]
     if not tag_cols:
         raise RuntimeError(f'No tag column found in data frame for temporal holdings extraction.')
     if rollup is None:

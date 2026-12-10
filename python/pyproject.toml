@@ -7,7 +7,7 @@ requires-python = ">=3.10"
 dependencies = [
     "numpy>=2.2.3",
     "pandas>=2.2.3",
-    "requests>=2.32.3",
+    "requests>=2.34.0",
 ]
 
 [dependency-groups]
@@ -17,6 +17,15 @@ dev = [
     "pytest>=9.0.1",
     "pytest-cov>=7.0.0",
     "pytest-sugar>=1.1.1",
+]
+
+[tool.uv]
+# Floors for packages lkapi does not import but that requests brings in. They constrain uv's resolution for this
+# project and are left out of the wheel's dependency metadata. A later lock that would put either package below the
+# release that fixes its known advisories fails to resolve.
+constraint-dependencies = [
+    "urllib3>=2.8.0",
+    "idna>=3.15",
 ]
 
 [build-system]

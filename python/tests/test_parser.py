@@ -288,6 +288,19 @@ def test_lk_layout_data_to_frame_v2_stub_block():
     assert df.empty
 
 
+@pytest.mark.parametrize('returns', [[500.0, 250.0], [500, 250]], ids=['floats', 'ints'])
+def test_lk_layout_data_to_frame_v2_scales_pct_with_all_null_group(returns):
+    """Test a percentage column is still scaled when one group holds only nulls in it."""
+    data = {'groups': {
+        'Tech': {'data': [['AAPL', returns[0]], ['MSFT', returns[1]]]},
+        'Cash': {'data': [['USD', None]]},
+    }}
+    df = lk_layout_data_to_frame_v2(data, 'rollup', ['Sector / Ticker', 'Return %'])
+    assert df['Return %'].dtype == 'float64'
+    assert df['Return %'].tolist()[:2] == [5.0, 2.5]
+    assert pd.isna(df['Return %'].iloc[2])
+
+
 def test_lk_layout_element_to_frames_viewby_rollup(mock_v2_layout_element):
     """Test a v2 element where viewby=rollup leaves the time block as a metadata-only stub."""
     mock_v2_layout_element['time'] = {'name': 'time', 'totals': [370, 3.5]}
@@ -314,7 +327,13 @@ def test_clean_frame():
     cleaned_df = clean_frame(df)
     assert list(cleaned_df.columns) == ['A', 'B', 'C %', 'Date']
     assert cleaned_df['C %'].iloc[0] == 5.0
-    assert pd.api.types.is_datetime64_any_dtype(cleaned_df['Date'])
+    assert cleaned_df['Date'].dtype == 'datetime64[ns]'
+
+
+def test_clean_frame_leaves_text_pct_column():
+    """Test a percentage column holding text is returned unchanged."""
+    cleaned_df = clean_frame(pd.DataFrame({'C %': ['n/a', 500]}))
+    assert cleaned_df['C %'].tolist() == ['n/a', 500]
 
 
 def test_extract_temporal_field(sample_dataframe):
@@ -322,6 +341,13 @@ def test_extract_temporal_field(sample_dataframe):
     temporal_df = extract_temporal_field(sample_dataframe, 'Value', 'Ticker')
     assert list(temporal_df.columns) == ['AAPL', 'MSFT']
     assert len(temporal_df) == 2
+    assert temporal_df.loc[pd.Timestamp('2023-01-01'), 'AAPL'] == 100
+
+
+def test_extract_temporal_field_auto_rollup(sample_dataframe):
+    """Test the first text column is used as the rollup when none is given."""
+    temporal_df = extract_temporal_field(sample_dataframe, 'Value')
+    assert list(temporal_df.columns) == ['AAPL', 'MSFT']
     assert temporal_df.loc[pd.Timestamp('2023-01-01'), 'AAPL'] == 100
 
 
